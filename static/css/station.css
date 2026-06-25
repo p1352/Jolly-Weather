@@ -1,0 +1,1514 @@
+/* /home/romain/Python/StationMeteo/static/css/station.css */
+
+/* ==========================================================================
+   1. VARIABLES & RESET
+   ========================================================================== */
+:root {
+    --bg-color: #000000;
+    --card-bg: #0a0a0a;
+    --border-color: #222222;
+    --border-glow: #333333;
+    
+    /* Couleurs de la station Jelly */
+    --color-temp: #FFD700;       /* Jaune Doré */
+    --color-humidity: #00BFFF;   /* Bleu Clair */
+    --color-wind: #00FF7F;       /* Vert Brise */
+    --color-rain: #FF8C00;       /* Orange Pluie */
+    --color-alert: #FF3B30;      /* Rouge Alerte */
+    --color-label: #8E8E93;      /* Gris Clair */
+    --color-text-white: #FFFFFF; /* Blanc Pur */
+    
+    /* Fontes */
+    --font-digital: 'Orbitron', sans-serif;
+    --font-mono: 'Share Tech Mono', monospace;
+    --font-sans: 'Inter', sans-serif;
+    
+    /* Gaps & Transitions */
+    --grid-gap: 15px;
+    --border-radius: 12px;
+    --glow-transition: text-shadow 0.3s ease, box-shadow 0.3s ease;
+}
+
+* {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    -webkit-tap-highlight-color: transparent;
+}
+
+body {
+    background-color: var(--bg-color);
+    color: var(--color-text-white);
+    font-family: var(--font-sans);
+    min-height: 100vh;
+    overflow-x: hidden;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+}
+
+body.station-page {
+    height: 100vh;
+    overflow: hidden;
+}
+
+.app-container {
+    width: 100vw;
+    min-height: 100vh;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    background-color: var(--bg-color);
+    overflow-x: hidden;
+    position: relative;
+}
+
+body.station-page .app-container {
+    height: 100vh;
+    overflow: hidden;
+}
+
+/* Scrollbar personnalisé de style LCD */
+::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+}
+::-webkit-scrollbar-track {
+    background: #050505;
+}
+::-webkit-scrollbar-thumb {
+    background: #222;
+    border-radius: 3px;
+}
+::-webkit-scrollbar-thumb:hover {
+    background: #444;
+}
+
+/* UTILS HELPER CLASS */
+.m-b-5 { margin-bottom: 5px; }
+.m-b-10 { margin-bottom: 10px; }
+.p-b-5 { padding-bottom: 5px; }
+.no-border { border: none !important; }
+.flex-between { display: flex; justify-content: space-between; align-items: center; }
+.w-100 { width: 100% !important; }
+.hidden { display: none !important; }
+.skeleton {
+    animation: skeleton-glow 1.5s infinite ease-in-out;
+}
+@keyframes skeleton-glow {
+    0% { opacity: 0.3; }
+    50% { opacity: 0.6; }
+    100% { opacity: 0.3; }
+}
+
+/* ==========================================================================
+   2. STYLES TYPOGRAPHIQUES & EFFETS DE LUEUR (GLOW)
+   ========================================================================== */
+.lcd-text {
+    font-family: var(--font-digital);
+    font-weight: 700;
+    letter-spacing: 1px;
+}
+
+/* Glow jaune doré */
+.glow-yellow {
+    color: var(--color-temp);
+    text-shadow: 0 0 10px rgba(255, 215, 0, 0.6), 0 0 20px rgba(255, 215, 0, 0.3);
+}
+
+/* Glow bleu clair */
+.glow-blue {
+    color: var(--color-humidity);
+    text-shadow: 0 0 10px rgba(0, 191, 255, 0.6), 0 0 20px rgba(0, 191, 255, 0.3);
+}
+
+/* Glow vert */
+.glow-green {
+    color: var(--color-wind);
+    text-shadow: 0 0 10px rgba(0, 255, 127, 0.6), 0 0 20px rgba(0, 255, 127, 0.3);
+}
+
+/* Glow blanc */
+.glow-white {
+    color: var(--color-text-white);
+    text-shadow: 0 0 10px rgba(255, 255, 255, 0.6), 0 0 20px rgba(255, 255, 255, 0.3);
+}
+
+/* Clignotement de l'horloge */
+.blink {
+    animation: blink-animation 1s steps(2, start) infinite;
+}
+@keyframes blink-animation {
+    to { visibility: hidden; }
+}
+
+/* Clignotement alerte météo */
+.pulse-glow-critical {
+    animation: pulse-critical 2s infinite ease-in-out;
+}
+@keyframes pulse-critical {
+    0% { text-shadow: 0 0 5px rgba(255, 59, 48, 0.5); }
+    50% { text-shadow: 0 0 20px rgba(255, 59, 48, 1), 0 0 30px rgba(255, 59, 48, 0.6); color: #FF3B30; }
+    100% { text-shadow: 0 0 5px rgba(255, 59, 48, 0.5); }
+}
+
+/* ==========================================================================
+   3. DESIGN DES COMPOSANTS COMMUNS & AUTHENTIFICATION
+   ========================================================================== */
+.auth-wrapper {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    width: 100%;
+    min-height: 100vh;
+    padding: 20px;
+    background-color: var(--bg-color);
+}
+
+.auth-card {
+    background-color: var(--card-bg);
+    border: 1px solid var(--border-color);
+    box-shadow: 0 0 20px rgba(255, 255, 255, 0.02);
+    border-radius: var(--border-radius);
+    width: 100%;
+    max-width: 420px;
+    padding: 35px 30px;
+    text-align: center;
+}
+
+.auth-header h1 {
+    font-size: 2.2rem;
+    margin-bottom: 5px;
+}
+
+.auth-subtitle {
+    font-family: var(--font-mono);
+    color: var(--color-label);
+    font-size: 0.9rem;
+    letter-spacing: 2px;
+    margin-bottom: 30px;
+}
+
+.auth-form {
+    text-align: left;
+}
+
+.form-group {
+    margin-bottom: 20px;
+}
+
+.form-group label {
+    display: block;
+    font-family: var(--font-mono);
+    color: var(--color-label);
+    font-size: 0.8rem;
+    letter-spacing: 1px;
+    margin-bottom: 8px;
+}
+
+.form-group input, 
+.form-group select {
+    width: 100%;
+    background-color: #0d0d0d;
+    border: 1px solid #222;
+    border-radius: 6px;
+    color: var(--color-text-white);
+    padding: 12px 15px;
+    font-size: 1rem;
+    font-family: var(--font-sans);
+    transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.form-group input:focus,
+.form-group select:focus {
+    outline: none;
+    border-color: #444;
+    box-shadow: 0 0 5px rgba(255, 255, 255, 0.05);
+}
+
+.auth-btn {
+    width: 100%;
+    background: none;
+    border: 1px solid #333;
+    border-radius: 6px;
+    color: var(--color-temp);
+    padding: 14px;
+    font-size: 1.1rem;
+    cursor: pointer;
+    margin-top: 10px;
+    transition: var(--glow-transition), background-color 0.2s;
+}
+
+.btn-yellow-glow:hover {
+    background-color: rgba(255, 215, 0, 0.05);
+    border-color: var(--color-temp);
+    box-shadow: 0 0 15px rgba(255, 215, 0, 0.2);
+}
+
+.auth-footer {
+    margin-top: 25px;
+    font-size: 0.9rem;
+    color: var(--color-label);
+}
+
+.auth-footer a {
+    color: var(--color-humidity);
+    text-decoration: none;
+}
+
+.auth-footer a:hover {
+    text-decoration: underline;
+}
+
+/* Bannières d'erreur et succès */
+.error-banner {
+    background-color: rgba(255, 59, 48, 0.1);
+    border: 1px solid var(--color-alert);
+    color: var(--color-alert);
+    padding: 12px;
+    border-radius: 6px;
+    font-size: 0.9rem;
+    margin-bottom: 20px;
+    text-align: left;
+}
+
+.success-banner {
+    background-color: rgba(0, 255, 127, 0.1);
+    border: 1px solid var(--color-wind);
+    color: var(--color-wind);
+    padding: 12px;
+    border-radius: 6px;
+    font-size: 0.9rem;
+    margin-bottom: 20px;
+    text-align: left;
+}
+
+
+/* ==========================================================================
+   4. LAYOUT DE LA STATION MÉTÉO (CSS GRID ET FLEX)
+   ========================================================================== */
+.station-zoom-wrapper {
+    width: 1440px;
+    height: 900px;
+    position: absolute;
+    top: 0;
+    left: 0;
+    transform-origin: top left;
+    box-sizing: border-box;
+    flex-shrink: 0;
+}
+
+.station-grid-container {
+    width: 100%;
+    height: 100%;
+    padding: var(--grid-gap);
+    display: grid;
+    grid-template-columns: 300px 1fr 340px;
+    grid-template-rows: 1fr auto;
+    grid-template-areas: 
+        "left center right"
+        "bottom bottom bottom";
+    gap: var(--grid-gap);
+    box-sizing: border-box;
+}
+
+/* Panneaux génériques */
+.panel {
+    background-color: var(--card-bg);
+    border: 1px solid var(--border-color);
+    border-radius: var(--border-radius);
+    padding: 15px;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+
+.left-panel { grid-area: left; }
+.center-panel { grid-area: center; align-items: center; justify-content: space-between; }
+.right-panel { grid-area: right; }
+.bottom-panel { grid-area: bottom; }
+
+/* En-têtes de panneau */
+.panel-header {
+    width: 100%;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-bottom: 1px solid #1a1a1a;
+    padding-bottom: 8px;
+    margin-bottom: 12px;
+}
+
+.panel-title {
+    font-size: 0.95rem;
+    font-weight: 600;
+    letter-spacing: 1px;
+    font-family: var(--font-sans);
+}
+
+.panel-icon {
+    font-size: 1.1rem;
+}
+
+/* ==========================================================================
+   5. COMPOSANTS DU PANNEAU GAUCHE (MÉTÉO EXTÉRIEURE)
+   ========================================================================== */
+.sensor-block {
+    background-color: #030303;
+    border: 1px solid #111111;
+    border-radius: 8px;
+    padding: 10px 15px;
+    margin-bottom: 12px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+}
+
+.sensor-block:last-child {
+    margin-bottom: 0;
+}
+
+.lcd-display {
+    display: flex;
+    align-items: baseline;
+    line-height: 1;
+}
+
+.temp-block .lcd-value {
+    font-size: 3.5rem;
+}
+
+.temp-block .lcd-unit {
+    font-size: 1.6rem;
+    margin-left: 5px;
+}
+
+.humidity-block .lcd-value {
+    font-size: 2.8rem;
+}
+
+.humidity-block .lcd-unit {
+    font-size: 1.4rem;
+    margin-left: 3px;
+}
+
+.sensor-label {
+    font-family: var(--font-mono);
+    color: var(--color-label);
+    font-size: 0.75rem;
+    letter-spacing: 1px;
+    margin-top: 5px;
+}
+
+.sensor-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    width: 100%;
+}
+
+.sensor-sublabel {
+    font-family: var(--font-mono);
+    color: var(--color-label);
+    font-size: 0.75rem;
+    letter-spacing: 0.5px;
+}
+
+.sensor-subvalue {
+    font-weight: 600;
+    font-size: 1rem;
+}
+
+/* Indicateur de confort */
+.comfort-indicator {
+    display: flex;
+    align-items: center;
+    margin-top: 6px;
+    border-top: 1px solid #111;
+    padding-top: 6px;
+}
+
+.comfort-icon {
+    font-size: 1rem;
+    margin-right: 6px;
+}
+
+.comfort-text {
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    color: var(--color-label);
+    letter-spacing: 0.5px;
+}
+
+/* Barres de progression */
+.progress-bar-container {
+    width: 100%;
+    height: 6px;
+    background-color: #111;
+    border-radius: 3px;
+    overflow: hidden;
+    margin-top: 6px;
+}
+
+.progress-bar {
+    height: 100%;
+    width: 0%;
+    border-radius: 3px;
+    transition: width 1s ease-in-out, background-color 0.5s;
+}
+
+.progress-orange { background-color: var(--color-rain); }
+.progress-green { background-color: var(--color-wind); }
+.progress-blue { background-color: var(--color-humidity); }
+
+/* Bloc UV amélioré pour une meilleure visibilité */
+.uv-main-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 8px;
+}
+
+.uv-icon {
+    font-size: 1.6rem;
+    line-height: 1;
+    filter: drop-shadow(0 0 6px rgba(255, 215, 0, 0.6));
+}
+
+.uv-value-group {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    flex-grow: 1;
+}
+
+.uv-label {
+    font-family: var(--font-mono);
+    color: var(--color-label);
+    font-size: 0.65rem;
+    letter-spacing: 1px;
+    line-height: 1;
+}
+
+.uv-value {
+    font-family: var(--font-digital);
+    font-size: 1.8rem;
+    font-weight: 900;
+    line-height: 1;
+    margin-top: 2px;
+}
+
+.uv-value.uv-high {
+    color: var(--color-rain) !important;
+    text-shadow: 0 0 10px rgba(255, 140, 0, 0.6), 0 0 20px rgba(255, 140, 0, 0.3);
+}
+
+.uv-value.uv-extreme {
+    color: var(--color-alert) !important;
+    text-shadow: 0 0 10px rgba(255, 59, 48, 0.6), 0 0 20px rgba(255, 59, 48, 0.3);
+    animation: pulse-critical 2s infinite ease-in-out;
+}
+
+.uv-risk-badge {
+    font-family: var(--font-mono);
+    font-size: 0.65rem;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+    padding: 3px 8px;
+    border-radius: 4px;
+    background-color: #111;
+    color: var(--color-label);
+    border: 1px solid #222;
+    text-transform: uppercase;
+    white-space: nowrap;
+}
+
+.uv-risk-badge.low { color: var(--color-wind); border-color: var(--color-wind); background-color: rgba(0, 255, 127, 0.08); }
+.uv-risk-badge.moderate { color: var(--color-temp); border-color: var(--color-temp); background-color: rgba(255, 215, 0, 0.08); }
+.uv-risk-badge.high { color: var(--color-rain); border-color: var(--color-rain); background-color: rgba(255, 140, 0, 0.08); }
+.uv-risk-badge.very-high { color: #ff3366; border-color: #ff3366; background-color: rgba(255, 51, 102, 0.08); }
+.uv-risk-badge.extreme { color: var(--color-alert); border-color: var(--color-alert); background-color: rgba(255, 59, 48, 0.08); }
+
+.uv-progress-bar {
+    height: 10px;
+    border-radius: 5px;
+    margin-top: 4px;
+    margin-bottom: 10px;
+}
+
+.uv-lux-row {
+    border-top: 1px solid #111;
+    padding-top: 8px;
+}
+
+/* ==========================================================================
+   6. COMPOSANTS DU PANNEAU CENTRAL (VENT & CONDITIONS)
+   ========================================================================== */
+.wind-section-container {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0px; /* Rapproche au maximum les détails de la rose des vents */
+    width: 100%;
+}
+
+.wind-rose-wrapper {
+    position: relative;
+    width: 220px;
+    height: 220px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+}
+
+.wind-rose-center-info {
+    position: absolute;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    width: 70px;
+    height: 70px;
+    background-color: #030303;
+    border-radius: 50%;
+    border: 1px solid #1a1a1a;
+    box-shadow: 0 0 10px rgba(0, 0, 0, 0.8);
+}
+
+.wind-rose-center-info .lcd-text {
+    font-size: 1.1rem;
+}
+
+.wind-details-block {
+    text-align: center;
+    width: 100%;
+    max-width: 280px;
+    background-color: #030303;
+    border: 1px solid #111;
+    border-radius: 8px;
+    padding: 10px 15px;
+}
+
+.wind-speed-display {
+    display: flex;
+    justify-content: center;
+    align-items: baseline;
+    line-height: 1;
+}
+
+.wind-speed-display .lcd-value {
+    font-size: 3.2rem;
+}
+
+.wind-speed-display .lcd-unit {
+    font-size: 1.3rem;
+    margin-left: 5px;
+}
+
+.wind-direction-label {
+    font-size: 0.95rem;
+    font-weight: 600;
+    margin-top: 4px;
+    letter-spacing: 1px;
+}
+
+.beaufort-scale-block {
+    width: 100%;
+    margin-top: 8px;
+    border-top: 1px solid #111;
+    padding-top: 8px;
+}
+
+/* Condition Météo et Icône */
+.main-condition-block {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    width: 100%;
+    margin-top: 5px;
+}
+
+.weather-icon-wrapper {
+    width: 100px;
+    height: 100px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 5px;
+}
+
+.weather-condition-text {
+    font-size: 1.25rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    text-shadow: 0 0 5px rgba(255, 215, 0, 0.3);
+}
+
+/* Alertes Météo Clignotantes */
+.weather-alerts-block {
+    width: 100%;
+    background-color: rgba(255, 59, 48, 0.1);
+    border: 1px solid var(--color-alert);
+    border-radius: 6px;
+    padding: 8px 12px;
+    display: flex;
+    align-items: center;
+    overflow: hidden;
+    margin-top: 10px;
+}
+
+.alert-flash-icon {
+    font-size: 1.2rem;
+    color: var(--color-alert);
+    margin-right: 8px;
+    animation: blink-animation 0.8s steps(2, start) infinite;
+}
+
+.alert-text {
+    flex-grow: 1;
+    white-space: nowrap;
+    font-size: 0.9rem;
+    font-weight: 700;
+}
+
+/* Boutons d'icône d'accès */
+.icon-btn {
+    background: none;
+    border: 1px solid #222;
+    border-radius: 6px;
+    color: var(--color-label);
+    width: 32px;
+    height: 32px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    text-decoration: none;
+    transition: all 0.2s;
+}
+
+.icon-btn:hover {
+    color: var(--color-text-white);
+    border-color: #555;
+    box-shadow: 0 0 8px rgba(255, 255, 255, 0.15);
+}
+
+/* ==========================================================================
+   7. COMPOSANTS DU PANNEAU DROIT (HORLOGE, SOLEIL, PRÉVISIONS)
+   ========================================================================== */
+.clock-date-block {
+    background-color: #030303;
+    border: 1px solid #111;
+    border-radius: 8px;
+    padding: 15px;
+    text-align: center;
+    margin-bottom: 12px;
+}
+
+.clock-display {
+    display: flex;
+    justify-content: center;
+    align-items: baseline;
+    line-height: 1;
+}
+
+.clock-display .lcd-value {
+    font-size: 4rem;
+}
+
+.clock-seconds-small {
+    font-size: 1.8rem;
+    font-family: var(--font-digital);
+    font-weight: 700;
+    margin-left: 2px;
+}
+
+.date-display {
+    font-size: 1.5rem;
+    margin-top: 5px;
+}
+
+.full-date-label {
+    font-size: 0.85rem;
+    color: var(--color-label);
+    margin-top: 3px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+
+.sun-block {
+    background-color: #030303;
+    border: 1px solid #111;
+    border-radius: 8px;
+    padding: 10px 15px;
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: 12px;
+}
+
+.sun-time-item {
+    display: flex;
+    align-items: center;
+}
+
+.sun-icon {
+    font-size: 1.1rem;
+    margin-right: 6px;
+}
+
+.sun-label {
+    font-family: var(--font-mono);
+    color: var(--color-label);
+    font-size: 0.7rem;
+    letter-spacing: 0.5px;
+    margin-right: 6px;
+}
+
+.sun-value {
+    font-size: 0.95rem;
+}
+
+/* Widget prévisions 5 jours vertical */
+.forecast-5days-block {
+    flex-grow: 1;
+    display: flex;
+    flex-direction: column;
+}
+
+.forecast-title {
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    letter-spacing: 1px;
+    margin-bottom: 8px;
+}
+
+.forecast-days-list {
+    flex-grow: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    overflow-y: auto;
+}
+
+.forecast-mini-card {
+    background-color: #030303;
+    border: 1px solid #111;
+    border-radius: 6px;
+    padding: 8px 12px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.forecast-day-name {
+    font-family: var(--font-mono);
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--color-text-white);
+    width: 90px;
+}
+
+.forecast-mini-icon {
+    width: 32px;
+    height: 32px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+}
+
+.forecast-mini-icon svg {
+    width: 24px;
+    height: 24px;
+}
+
+.forecast-mini-temps {
+    display: flex;
+    gap: 10px;
+    justify-content: flex-end;
+    width: 90px;
+}
+
+.temp-max {
+    font-family: var(--font-digital);
+    color: var(--color-temp);
+    font-weight: 700;
+    font-size: 1rem;
+}
+
+.temp-min {
+    font-family: var(--font-digital);
+    color: var(--color-humidity);
+    font-weight: 700;
+    font-size: 1rem;
+}
+
+/* ==========================================================================
+   8. COMPOSANTS DE LA BARRE INFÉRIEURE (CAROUSEL HORAIRE 24H)
+   ========================================================================== */
+.hourly-forecast-carousel {
+    display: flex;
+    gap: 12px;
+    overflow-x: auto;
+    padding: 8px 0;
+    margin-bottom: 5px;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: thin;
+}
+
+.hourly-item {
+    min-width: 80px;
+    flex: 0 0 auto;
+    background-color: #030303;
+    border: 1px solid #111;
+    border-radius: 6px;
+    padding: 8px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+}
+
+.hourly-time {
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    color: var(--color-label);
+}
+
+.hourly-icon {
+    width: 28px;
+    height: 28px;
+    margin: 4px 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.hourly-icon svg {
+    width: 24px;
+    height: 24px;
+}
+
+.hourly-temp {
+    font-family: var(--font-digital);
+    color: var(--color-temp);
+    font-size: 0.95rem;
+    font-weight: 700;
+}
+
+.hourly-wind {
+    font-family: var(--font-mono);
+    color: var(--color-wind);
+    font-size: 0.65rem;
+    margin-top: 2px;
+}
+
+/* Métadonnées et statut */
+.cache-indicator {
+    display: inline-block;
+    padding: 2px 6px;
+    border-radius: 3px;
+    font-size: 0.65rem;
+    font-weight: 700;
+    margin-right: 8px;
+    background-color: #111;
+    color: var(--color-label);
+    font-family: var(--font-mono);
+}
+
+.cache-indicator.active {
+    background-color: rgba(0, 255, 127, 0.15);
+    color: var(--color-wind);
+    border: 1px solid var(--color-wind);
+}
+
+.cache-indicator.cached {
+    background-color: rgba(255, 140, 0, 0.15);
+    color: var(--color-rain);
+    border: 1px solid var(--color-rain);
+}
+
+.meteosource-attribution {
+    width: 100%;
+    text-align: center;
+    font-size: 0.65rem;
+    color: var(--color-label);
+    border-top: 1px solid #121212;
+    padding-top: 6px;
+    margin-top: 4px;
+}
+
+.meteosource-attribution a {
+    color: var(--color-wind);
+    text-decoration: none;
+}
+
+.meteosource-attribution a:hover {
+    text-decoration: underline;
+}
+
+/* ==========================================================================
+   9. MISE EN PAGE DES PARAMÈTRES (SETTINGS)
+   ========================================================================== */
+.settings-container {
+    width: 100%;
+    min-height: 100vh;
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+}
+
+.settings-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-bottom: 1px solid #222;
+    padding-bottom: 15px;
+    margin-bottom: 25px;
+    width: 100%;
+}
+
+.settings-header h1 {
+    font-size: 1.8rem;
+}
+
+.settings-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 25px;
+    align-items: start;
+    width: 100%;
+}
+
+.settings-col {
+    display: flex;
+    flex-direction: column;
+    gap: 25px;
+}
+
+.settings-card {
+    background-color: var(--card-bg);
+    border: 1px solid var(--border-color);
+    border-radius: var(--border-radius);
+    padding: 25px;
+}
+
+.card-title {
+    font-size: 1.1rem;
+    font-weight: 700;
+    margin-bottom: 15px;
+    border-bottom: 1px solid #1a1a1a;
+    padding-bottom: 8px;
+    letter-spacing: 1px;
+}
+
+.card-subtitle {
+    font-size: 0.85rem;
+    font-family: var(--font-mono);
+    letter-spacing: 1px;
+    margin-bottom: 15px;
+}
+
+.settings-form {
+    display: flex;
+    flex-direction: column;
+}
+
+/* Classes d'utilité pour les couleurs de texte de la station Jelly */
+.text-yellow { color: var(--color-temp) !important; }
+.text-blue { color: var(--color-humidity) !important; }
+.text-green { color: var(--color-wind) !important; }
+.text-orange { color: var(--color-rain) !important; }
+
+/* Boutons personnalisés lueur */
+.settings-btn {
+    background: none;
+    border: 1px solid #333;
+    border-radius: 6px;
+    padding: 12px 18px;
+    cursor: pointer;
+    transition: var(--glow-transition), background-color 0.2s, border-color 0.2s;
+    font-family: var(--font-mono);
+    font-weight: 700;
+    font-size: 0.85rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.settings-btn:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+    box-shadow: none !important;
+    background-color: transparent !important;
+    border-color: #222 !important;
+}
+
+.btn-blue-glow { color: var(--color-humidity); border-color: #1a3040; }
+.btn-blue-glow:hover {
+    background-color: rgba(0, 191, 255, 0.05);
+    border-color: var(--color-humidity);
+    box-shadow: 0 0 12px rgba(0, 191, 255, 0.2);
+}
+
+.btn-green-glow { color: var(--color-wind); border-color: #103020; }
+.btn-green-glow:hover {
+    background-color: rgba(0, 255, 127, 0.05);
+    border-color: var(--color-wind);
+    box-shadow: 0 0 12px rgba(0, 255, 127, 0.2);
+}
+
+.btn-orange-glow { color: var(--color-rain); border-color: #352010; }
+.btn-orange-glow:hover {
+    background-color: rgba(255, 140, 0, 0.05);
+    border-color: var(--color-rain);
+    box-shadow: 0 0 12px rgba(255, 140, 0, 0.2);
+}
+
+.btn-yellow-glow { color: var(--color-temp); border-color: #302a10; }
+.btn-yellow-glow:hover {
+    background-color: rgba(255, 215, 0, 0.05);
+    border-color: var(--color-temp);
+    box-shadow: 0 0 12px rgba(255, 215, 0, 0.2);
+}
+
+.btn-orange-glow:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.back-btn {
+    text-decoration: none;
+    padding: 10px 15px;
+    border-radius: 6px;
+    border: 1px solid #1a3040;
+    font-family: var(--font-mono);
+    font-weight: 700;
+    font-size: 0.85rem;
+}
+
+.logout-btn {
+    padding: 10px 15px;
+    border-radius: 6px;
+    border: 1px solid #352010;
+    cursor: pointer;
+    background: none;
+    font-family: var(--font-mono);
+    font-weight: 700;
+    font-size: 0.85rem;
+}
+
+.separator {
+    height: 1px;
+    background-color: #1a1a1a;
+    margin: 25px 0;
+}
+
+.danger-zone {
+    border: 1px dashed rgba(255, 59, 48, 0.3);
+    border-radius: 8px;
+    padding: 15px;
+    background-color: rgba(255, 59, 48, 0.02);
+}
+
+.danger-text {
+    font-size: 0.8rem;
+    color: var(--color-label);
+    margin-bottom: 12px;
+}
+
+/* API info */
+.api-info-box {
+    background-color: #030303;
+    border: 1px solid #151515;
+    border-radius: 8px;
+    padding: 15px;
+    font-size: 0.85rem;
+    line-height: 1.5;
+    color: var(--color-label);
+    margin-bottom: 15px;
+}
+
+.api-info-box strong {
+    color: var(--color-text-white);
+}
+
+.api-security-notice {
+    font-size: 0.75rem;
+    color: var(--color-label);
+    margin-top: 8px;
+}
+
+.input-row {
+    display: flex;
+    gap: 10px;
+    width: 100%;
+}
+
+.input-row input {
+    flex-grow: 1;
+}
+
+.flex-btn {
+    flex-shrink: 0;
+    min-width: 160px;
+}
+
+/* Quota Grid */
+.quota-container {
+    margin-top: 25px;
+    background-color: #030303;
+    border: 1px solid #151515;
+    border-radius: 8px;
+    padding: 15px;
+}
+
+.quota-title {
+    font-size: 0.9rem;
+    margin-bottom: 12px;
+}
+
+.quota-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+}
+
+.quota-item {
+    display: flex;
+    flex-direction: column;
+}
+
+.quota-label {
+    font-size: 0.7rem;
+    color: var(--color-label);
+    text-transform: uppercase;
+}
+
+.quota-value {
+    font-size: 1.1rem;
+    font-weight: 700;
+    margin-top: 2px;
+}
+
+/* Localisation Card */
+.location-current {
+    background-color: #030303;
+    border: 1px solid #151515;
+    border-radius: 8px;
+    padding: 12px 15px;
+    font-size: 0.85rem;
+    margin-bottom: 15px;
+    line-height: 1.6;
+}
+
+.or-separator {
+    text-align: center;
+    color: var(--color-label);
+    font-size: 0.8rem;
+    margin: 15px 0;
+}
+
+/* Autocomplete list */
+.search-autocomplete-list {
+    background-color: #0a0a0a;
+    border: 1px solid #222;
+    border-top: none;
+    border-radius: 0 0 6px 6px;
+    list-style: none;
+    max-height: 180px;
+    overflow-y: auto;
+    margin-top: -1px;
+}
+
+.search-autocomplete-list li {
+    padding: 10px 15px;
+    cursor: pointer;
+    font-size: 0.85rem;
+    border-bottom: 1px solid #111;
+}
+
+.search-autocomplete-list li:hover {
+    background-color: #151515;
+}
+
+.search-autocomplete-list li strong {
+    color: var(--color-temp);
+}
+
+.search-autocomplete-list li.no-result {
+    cursor: default;
+    color: var(--color-label);
+    text-align: center;
+}
+
+/* Leaflet Map custom height/style */
+.settings-map {
+    height: 180px;
+    width: 100%;
+    border-radius: 8px;
+    border: 1px solid #151515;
+    margin-top: 6px;
+    z-index: 1;
+}
+
+/* Info card */
+.info-card {
+    background-color: #030303 !important;
+    border: 1px solid #111 !important;
+}
+
+.info-content {
+    font-size: 0.85rem;
+    line-height: 1.6;
+    color: var(--color-label);
+}
+
+.info-content p {
+    margin-bottom: 8px;
+}
+
+.info-content strong {
+    color: var(--color-text-white);
+}
+
+.license-text {
+    font-style: italic;
+    border-top: 1px solid #151515;
+    padding-top: 8px;
+    margin-top: 12px;
+}
+
+/* ==========================================================================
+   10. ÉCRAN DE CONFIGURATION INITIALE (SETUP CARD)
+   ========================================================================== */
+.setup-notice-wrapper {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    width: 100%;
+    min-height: 100vh;
+    padding: 20px;
+}
+
+.setup-notice-card {
+    background-color: var(--card-bg);
+    border: 1px solid var(--border-color);
+    border-radius: var(--border-radius);
+    padding: 40px;
+    max-width: 500px;
+    width: 100%;
+    text-align: center;
+}
+
+.setup-icon {
+    font-size: 3.5rem;
+    margin: 15px 0;
+}
+
+.setup-text {
+    color: var(--color-label);
+    font-size: 0.95rem;
+    line-height: 1.6;
+    margin: 15px 0 25px 0;
+}
+
+.setup-steps {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    margin-bottom: 30px;
+    text-align: left;
+    max-width: 320px;
+    margin-left: auto;
+    margin-right: auto;
+}
+
+.step {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-family: var(--font-mono);
+    font-size: 0.85rem;
+    color: var(--color-label);
+}
+
+.step-check {
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    border: 1px solid #333;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 700;
+}
+
+.step.completed {
+    color: var(--color-wind);
+}
+
+.step.completed .step-check {
+    border-color: var(--color-wind);
+    background-color: rgba(0, 255, 127, 0.1);
+}
+
+.setup-btn {
+    text-decoration: none;
+    display: inline-flex;
+    border: 1px solid #333;
+    border-radius: 6px;
+    padding: 14px 28px;
+    color: var(--color-temp);
+    font-size: 1rem;
+    cursor: pointer;
+    transition: var(--glow-transition), background-color 0.2s;
+}
+
+/* ==========================================================================
+   11. ZOOM RESPONSIVE DE LA STATION ( conservation exacte du visuel )
+   ========================================================================== */
+
+/* La station est conçue comme un tableau de bord fixe 1440x900.
+   Le zoom est appliqué dynamiquement par JavaScript pour l'adapter à la taille
+   de l'écran comme un vrai zoom, sans changer le layout. */
+
+/* Suppression du responsive natif qui cassait le layout ; on garde seulement
+   les adaptations pour les petites interfaces d'auth/settings. */
+@media screen and (max-width: 1023px) {
+    .settings-grid {
+        grid-template-columns: 1fr;
+        gap: 20px;
+    }
+}
+
+@media screen and (max-width: 767px) {
+    /* Adapter les boutons pour les gros doigts (min 44px de hauteur de touche) */
+    .icon-btn, .settings-btn, .auth-btn, .back-btn, .logout-btn {
+        min-height: 44px;
+    }
+
+    .input-row {
+        flex-direction: column;
+    }
+    
+    .flex-btn {
+        width: 100%;
+    }
+
+    .settings-header {
+        flex-direction: column;
+        gap: 10px;
+        text-align: center;
+    }
+
+    .clock-display .lcd-value {
+        font-size: 3rem;
+    }
+}
+
+/* ==========================================================================
+   Animations des Icônes Météo SVG
+   ========================================================================== */
+.animated-weather-icon svg {
+    width: 100%;
+    height: 100%;
+}
+
+/* 1. Rotation du Soleil */
+.animated-weather-icon .sun-spin {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: spin-sun 20s linear infinite;
+}
+@keyframes spin-sun {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+}
+
+/* 2. Flottement et dérive des Nuages */
+.animated-weather-icon .cloud-drift {
+    animation: drift-cloud 4s ease-in-out infinite alternate;
+}
+@keyframes drift-cloud {
+    from { transform: translateX(-3px) translateY(0px); }
+    to { transform: translateX(3px) translateY(1px); }
+}
+
+/* 3. Chute de la Pluie (Légère & Modérée) */
+.animated-weather-icon .rain-fall {
+    animation: fall-rain 1.2s linear infinite;
+}
+@keyframes fall-rain {
+    0% { transform: translateY(-4px); opacity: 0; }
+    30% { opacity: 0.9; }
+    80% { opacity: 0.9; }
+    100% { transform: translateY(8px); opacity: 0; }
+}
+
+/* 4. Chute de la Pluie Forte */
+.animated-weather-icon .rain-fall-heavy {
+    animation: fall-rain-heavy 0.7s linear infinite;
+}
+@keyframes fall-rain-heavy {
+    0% { transform: translateY(-6px) translateX(1px); opacity: 0; }
+    30% { opacity: 1; }
+    80% { opacity: 1; }
+    100% { transform: translateY(12px) translateX(-2px); opacity: 0; }
+}
+
+/* 5. Chute de la Neige */
+.animated-weather-icon .snow-fall {
+    animation: fall-snow 3s ease-in-out infinite;
+}
+@keyframes fall-snow {
+    0% { transform: translateY(-5px) translateX(0px); opacity: 0; }
+    30% { opacity: 0.9; }
+    70% { opacity: 0.9; transform: translateY(5px) translateX(2px); }
+    100% { transform: translateY(12px) translateX(-1px); opacity: 0; }
+}
+
+/* 6. Chute de la Neige Forte */
+.animated-weather-icon .snow-fall-heavy {
+    animation: fall-snow-heavy 2s ease-in-out infinite;
+}
+@keyframes fall-snow-heavy {
+    0% { transform: translateY(-6px) translateX(0px); opacity: 0; }
+    30% { opacity: 1; }
+    70% { opacity: 1; transform: translateY(6px) translateX(-3px); }
+    100% { transform: translateY(15px) translateX(2px); opacity: 0; }
+}
+
+/* 7. Éclairs d'Orage */
+.animated-weather-icon .lightning-flash {
+    animation: flash-lightning 2s ease-in-out infinite;
+}
+@keyframes flash-lightning {
+    0%, 85%, 95%, 100% { opacity: 0; }
+    88%, 92% { opacity: 1; filter: drop-shadow(0 0 6px #FFD700) brightness(1.2); }
+    90% { opacity: 0.3; }
+}
+
+/* 8. Brouillard Flottant */
+.animated-weather-icon .fog-drift {
+    animation: drift-fog 5s ease-in-out infinite alternate;
+}
+@keyframes drift-fog {
+    from { transform: translateX(-4px); }
+    to { transform: translateX(4px); }
+}
+
+/* 9. Tornade tourbillonnante */
+.animated-weather-icon .tornado-spin {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: spin-tornado 1.5s linear infinite;
+}
+@keyframes spin-tornado {
+    0% { transform: rotate(0deg) scale(0.95); }
+    50% { transform: rotate(4deg) scale(1.05); }
+    100% { transform: rotate(0deg) scale(0.95); }
+}

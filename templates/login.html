@@ -1,0 +1,111 @@
+<!-- /home/romain/Python/StationMeteo/templates/login.html -->
+{% extends "base.html" %}
+
+{% block title %}Connexion - Jelly Weather Station{% endblock %}
+
+{% block content %}
+<div class="auth-wrapper">
+    <div class="auth-card">
+        <div class="auth-header">
+            <h1 class="lcd-text glow-yellow">JELLY STATION</h1>
+            <p class="auth-subtitle">STATION MÉTÉO NUMÉRIQUE</p>
+        </div>
+        
+        <div id="error-message" class="error-banner hidden"></div>
+        
+        <form id="login-form" class="auth-form">
+            <div class="form-group">
+                <label for="username">NOM D'UTILISATEUR</label>
+                <input type="text" id="username" name="username" required autocomplete="username" autofocus placeholder="Utilisateur">
+            </div>
+            
+            <div class="form-group">
+                <label for="password">MOT DE PASSE</label>
+                <input type="password" id="password" name="password" required autocomplete="current-password" placeholder="••••••••">
+            </div>
+            
+            <button type="submit" class="auth-btn btn-yellow-glow">
+                <span class="lcd-text">CONNEXION</span>
+            </button>
+        </form>
+        
+        <div class="auth-footer">
+            <p>Pas encore de compte ? <a href="/register" class="link-blue-glow">S'inscrire</a></p>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+let loginAbortController = null;
+
+const loginForm = document.getElementById("login-form");
+const loginBtn = loginForm.querySelector("button[type='submit']");
+const errorBanner = document.getElementById("error-message");
+const originalBtnText = loginBtn.innerHTML;
+
+loginForm.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    errorBanner.classList.add("hidden");
+
+    // Annuler une éventuelle requête précédente
+    if (loginAbortController) {
+        loginAbortController.abort();
+    }
+    loginAbortController = new AbortController();
+
+    // Désactiver le bouton et indiquer le chargement
+    loginBtn.disabled = true;
+    loginBtn.innerHTML = "<span class='lcd-text'>CONNEXION EN COURS...</span>";
+
+    const username = document.getElementById("username").value;
+    const password = document.getElementById("password").value;
+
+    // Timeout côté client pour éviter les requêtes bloquées indéfiniment
+    const timeoutId = setTimeout(() => {
+        loginAbortController.abort();
+    }, 10000);
+
+    try {
+        const response = await fetch("/auth/login", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify({ username, password }),
+            signal: loginAbortController.signal
+        });
+
+        clearTimeout(timeoutId);
+        const data = await response.json();
+        console.log("Réponse login:", response.status, data);
+
+        if (response.ok) {
+            // Stockage des tokens dans localStorage pour contourner les problèmes de cookies
+            localStorage.setItem("access_token", data.access_token);
+            localStorage.setItem("refresh_token", data.refresh_token);
+            // Redirection après connexion réussie
+            window.location.replace("/station");
+            return;
+        } else {
+            errorBanner.innerText = data.detail || "Une erreur est survenue lors de la connexion.";
+            errorBanner.classList.remove("hidden");
+        }
+    } catch (err) {
+        clearTimeout(timeoutId);
+        console.error("Erreur login:", err);
+        if (err.name === "AbortError") {
+            errorBanner.innerText = "Le serveur ne répond pas (timeout). Veuillez réessayer.";
+        } else {
+            errorBanner.innerText = "Impossible de joindre le serveur.";
+        }
+        errorBanner.classList.remove("hidden");
+    } finally {
+        loginBtn.disabled = false;
+        loginBtn.innerHTML = originalBtnText;
+        loginAbortController = null;
+    }
+});
+</script>
+{% endblock %}

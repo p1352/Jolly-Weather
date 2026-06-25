@@ -1,0 +1,22 @@
+<!-- /home/romain/Python/StationMeteo/templates/base.html -->
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>{% block title %}Jelly Weather Station{% endblock %}</title>
+    <!-- Google Fonts: Orbitron pour le look LCD numérique moderne -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;500;700;900&family=Share+Tech+Mono&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Styles de base du projet -->
+    <link rel="stylesheet" href="/static/css/station.css">
+    {% block extra_head %}{% endblock %}
+</head>
+<body {% block body_class %}{% endblock %}>
+    <div class="app-container">
+        {% block content %}{% endblock %}
+    </div>
+    {% block extra_js %}{% endblock %}
+</body>
+</html>

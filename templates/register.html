@@ -1,0 +1,116 @@
+<!-- /home/romain/Python/StationMeteo/templates/register.html -->
+{% extends "base.html" %}
+
+{% block title %}Inscription - Jelly Weather Station{% endblock %}
+
+{% block content %}
+<div class="auth-wrapper">
+    <div class="auth-card">
+        <div class="auth-header">
+            <h1 class="lcd-text glow-yellow">JELLY STATION</h1>
+            <p class="auth-subtitle">CRÉATION DE COMPTE</p>
+        </div>
+        
+        <div id="error-message" class="error-banner hidden"></div>
+        <div id="success-message" class="success-banner hidden"></div>
+        
+        <form id="register-form" class="auth-form">
+            <div class="form-group">
+                <label for="username">NOM D'UTILISATEUR</label>
+                <input type="text" id="username" name="username" required minlength="3" maxlength="50" placeholder="Utilisateur">
+            </div>
+            
+            <div class="form-group">
+                <label for="email">ADRESSE EMAIL</label>
+                <input type="email" id="email" name="email" required placeholder="adresse@email.com">
+            </div>
+            
+            <div class="form-group">
+                <label for="password">MOT DE PASSE (MIN. 6 CARACTÈRES)</label>
+                <input type="password" id="password" name="password" required minlength="6" placeholder="••••••••">
+            </div>
+            
+            <button type="submit" class="auth-btn btn-yellow-glow">
+                <span class="lcd-text">S'INSCRIRE</span>
+            </button>
+        </form>
+        
+        <div class="auth-footer">
+            <p>Déjà un compte ? <a href="/login" class="link-blue-glow">Se connecter</a></p>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+let registerAbortController = null;
+
+const registerForm = document.getElementById("register-form");
+const registerBtn = registerForm.querySelector("button[type='submit']");
+const errorBanner = document.getElementById("error-message");
+const successBanner = document.getElementById("success-message");
+const originalBtnText = registerBtn.innerHTML;
+
+registerForm.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    errorBanner.classList.add("hidden");
+    successBanner.classList.add("hidden");
+
+    if (registerAbortController) {
+        registerAbortController.abort();
+    }
+    registerAbortController = new AbortController();
+
+    registerBtn.disabled = true;
+    registerBtn.innerHTML = "<span class='lcd-text'>INSCRIPTION EN COURS...</span>";
+
+    const username = document.getElementById("username").value;
+    const email = document.getElementById("email").value;
+    const password = document.getElementById("password").value;
+
+    const timeoutId = setTimeout(() => {
+        registerAbortController.abort();
+    }, 10000);
+
+    try {
+        const response = await fetch("/auth/register", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify({ username, email, password }),
+            signal: registerAbortController.signal
+        });
+
+        clearTimeout(timeoutId);
+        const data = await response.json();
+        console.log("Réponse inscription:", response.status, data);
+
+        if (response.ok) {
+            successBanner.innerText = "Inscription réussie ! Redirection en cours...";
+            successBanner.classList.remove("hidden");
+            setTimeout(() => {
+                window.location.replace("/login");
+            }, 2000);
+        } else {
+            errorBanner.innerText = data.detail || "Une erreur est survenue lors de l'inscription.";
+            errorBanner.classList.remove("hidden");
+        }
+    } catch (err) {
+        clearTimeout(timeoutId);
+        console.error("Erreur inscription:", err);
+        if (err.name === "AbortError") {
+            errorBanner.innerText = "Le serveur ne répond pas (timeout). Veuillez réessayer.";
+        } else {
+            errorBanner.innerText = "Impossible de joindre le serveur.";
+        }
+        errorBanner.classList.remove("hidden");
+    } finally {
+        registerBtn.disabled = false;
+        registerBtn.innerHTML = originalBtnText;
+        registerAbortController = null;
+    }
+});
+</script>
+{% endblock %}

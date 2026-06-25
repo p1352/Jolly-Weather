@@ -1,0 +1,274 @@
+<!-- /home/romain/Python/StationMeteo/templates/station.html -->
+{% extends "base.html" %}
+
+{% block title %}Tableau de Bord - Jelly Weather Station{% endblock %}
+
+{% block body_class %}class="station-page"{% endblock %}
+
+{% block content %}
+{% if spa_auth %}
+<script>
+// Vérification côté client pour contourner les problèmes de cookies sur O2switch
+(function() {
+    const token = localStorage.getItem("access_token");
+    if (!token) {
+        window.location.replace("/login");
+    }
+})();
+</script>
+{% endif %}
+
+{% if not has_api_key or not has_location %}
+<!-- Écran de configuration initiale -->
+<div class="setup-notice-wrapper">
+    <div class="setup-notice-card">
+        <h1 class="lcd-text glow-yellow">JELLY WEATHER STATION</h1>
+        <p class="setup-icon">📡</p>
+        <h2 class="text-blue">CONFIGURATION INCOMPLÈTE</h2>
+        <p class="setup-text">
+            Pour commencer à afficher les données météorologiques en temps réel, vous devez configurer votre clé d'API personnelle et votre position géographique.
+        </p>
+        <div class="setup-steps">
+            <div class="step {% if has_api_key %}completed{% endif %}">
+                <span class="step-check">{% if has_api_key %}✔{% else %}1{% endif %}</span>
+                <span class="step-label">Clé API Meteosource.com</span>
+            </div>
+            <div class="step {% if has_location %}completed{% endif %}">
+                <span class="step-check">{% if has_location %}✔{% else %}2{% endif %}</span>
+                <span class="step-label">Position géographique (Ville / GPS)</span>
+            </div>
+        </div>
+        <a href="/user/settings" class="setup-btn btn-yellow-glow">
+            <span class="lcd-text">ACCÉDER AUX PARAMÈTRES ⚙</span>
+        </a>
+    </div>
+</div>
+{% else %}
+<!-- Station Météo Principale Plein Écran (wrapper zoom responsive) -->
+<div class="station-zoom-wrapper" id="station-zoom-wrapper">
+    <div class="station-grid-container" id="station-interface">
+    
+    <!-- PANNEAU GAUCHE : Météo Extérieure -->
+    <aside class="panel left-panel">
+        <div class="panel-header">
+            <span class="panel-title lcd-text text-yellow">EXTÉRIEUR</span>
+            <span class="panel-icon">🌡</span>
+        </div>
+        
+        <!-- Bloc Température -->
+        <div class="sensor-block temp-block">
+            <div class="lcd-display">
+                <span id="ext-temp" class="lcd-value glow-yellow">--.-</span>
+                <span class="lcd-unit glow-yellow">°C</span>
+            </div>
+            <div class="sensor-label">TEMPÉRATURE EXTÉRIEURE</div>
+        </div>
+
+        <!-- Bloc Ressenti -->
+        <div class="sensor-block feel-block">
+            <div class="sensor-row">
+                <span class="sensor-sublabel">RESSENTI :</span>
+                <span id="feel-temp" class="sensor-subvalue lcd-text text-yellow">--.- °C</span>
+            </div>
+        </div>
+
+        <!-- Bloc Humidité -->
+        <div class="sensor-block humidity-block">
+            <div class="lcd-display">
+                <span id="ext-humidity" class="lcd-value glow-blue">--</span>
+                <span class="lcd-unit glow-blue">%</span>
+            </div>
+            <div class="sensor-label">HUMIDITÉ</div>
+            <div class="comfort-indicator" id="comfort-indicator">
+                <span class="comfort-icon">😐</span>
+                <span class="comfort-text">CHARGEMENT</span>
+            </div>
+        </div>
+
+        <!-- Bloc Pluie -->
+        <div class="sensor-block rain-block">
+            <div class="sensor-header-row">
+                <span class="sensor-sublabel">PLUIE AUJOURD'HUI :</span>
+                <span id="rain-value" class="sensor-subvalue lcd-text text-orange">-.-- mm</span>
+            </div>
+            <div class="progress-bar-container">
+                <div id="rain-progress-bar" class="progress-bar progress-orange" style="width: 0%"></div>
+            </div>
+        </div>
+
+        <!-- Bloc Pression -->
+        <div class="sensor-block pressure-block">
+            <div class="sensor-row">
+                <span class="sensor-sublabel">PRESSION :</span>
+                <span id="pressure-value" class="sensor-subvalue lcd-text">---- hPa</span>
+                <span id="pressure-trend" class="pressure-trend font-18 text-yellow">→</span>
+            </div>
+        </div>
+
+        <!-- Bloc UV + Luminosité -->
+        <div class="sensor-block uv-block">
+            <div class="uv-main-row">
+                <span class="uv-icon">☀</span>
+                <div class="uv-value-group">
+                    <span class="uv-label">INDICE UV</span>
+                    <span id="uv-value" class="uv-value lcd-text text-green">--</span>
+                </div>
+                <span id="uv-risk-badge" class="uv-risk-badge">--</span>
+            </div>
+            <div class="progress-bar-container uv-progress-bar">
+                <div id="uv-progress-bar" class="progress-bar progress-green" style="width: 0%"></div>
+            </div>
+            
+            <div class="sensor-row uv-lux-row">
+                <span class="sensor-sublabel">LUMINOSITÉ :</span>
+                <span id="lux-value" class="sensor-subvalue lcd-text text-yellow">--.- kLux</span>
+            </div>
+        </div>
+    </aside>
+
+    <!-- PANNEAU CENTRAL : Rose des vents & Condition principale -->
+    <main class="panel center-panel">
+        <div class="panel-header flex-between">
+            <span class="panel-title lcd-text text-green">VENT & CONDITIONS</span>
+            <!-- Bouton paramètres discret en mode plein écran -->
+            <a href="/user/settings" class="icon-btn btn-settings" aria-label="Paramètres" title="Paramètres">⚙</a>
+        </div>
+
+        <!-- Section Vent : Rose des vents + Détails regroupés pour être rapprochés -->
+        <div class="wind-section-container">
+            <!-- Rose des vents dynamique Canvas -->
+            <div class="wind-rose-wrapper">
+                <canvas id="wind-rose-canvas" width="220" height="220"></canvas>
+                <div class="wind-rose-center-info">
+                    <span id="wind-dir-deg" class="lcd-text text-green">---°</span>
+                </div>
+            </div>
+
+            <!-- Détails du vent -->
+            <div class="wind-details-block">
+                <div class="wind-speed-display">
+                    <span id="wind-speed" class="lcd-value glow-green">--</span>
+                    <span class="lcd-unit glow-green">km/h</span>
+                </div>
+                <div id="wind-dir-cardinal" class="wind-direction-label lcd-text text-green">---</div>
+                
+                <!-- Échelle de Beaufort -->
+                <div class="beaufort-scale-block">
+                    <div class="sensor-row">
+                        <span class="sensor-sublabel">ÉCHELLE DE BEAUFORT :</span>
+                        <span id="beaufort-label" class="sensor-subvalue text-green">--</span>
+                    </div>
+                    <div class="progress-bar-container">
+                        <div id="beaufort-progress-bar" class="progress-bar progress-green" style="width: 0%"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Section Condition Météo Principale -->
+        <div class="main-condition-block">
+            <div class="weather-icon-wrapper">
+                <!-- Icône météo SVG dynamique injectée en JS -->
+                <div id="weather-icon-svg" class="animated-weather-icon"></div>
+            </div>
+            <div id="weather-description" class="weather-condition-text text-yellow">--</div>
+        </div>
+
+        <!-- Bloc d'alerte météo dynamique -->
+        <div id="alerts-container" class="weather-alerts-block hidden">
+            <span class="alert-flash-icon">⚠</span>
+            <marquee scrollamount="4" id="alert-marquee-text" class="alert-text lcd-text text-orange">--</marquee>
+        </div>
+    </main>
+
+    <!-- PANNEAU DROIT : Horloge, Soleil & Prévisions 5 Jours -->
+    <aside class="panel right-panel">
+        <div class="panel-header">
+            <span id="station-city" class="panel-title text-blue">CHARGEMENT...</span>
+            <span class="panel-icon">📅</span>
+        </div>
+
+        <!-- Bloc Horloge LCD et Date -->
+        <div class="clock-date-block">
+            <div class="clock-display">
+                <span id="clock-hours-mins" class="lcd-value glow-white">--:--</span>
+                <span id="clock-seconds" class="clock-seconds-small glow-white">:--</span>
+            </div>
+            <div id="lcd-date" class="date-display lcd-text text-blue">-- -- / --</div>
+            <div id="full-date" class="full-date-label">Chargement...</div>
+        </div>
+
+        <!-- Bloc Soleil (Lever / Coucher) -->
+        <div class="sun-block">
+            <div class="sun-time-item">
+                <span class="sun-icon text-yellow">🌅</span>
+                <span class="sun-label">LEVER :</span>
+                <span id="sunrise-time" class="sun-value lcd-text text-yellow">--:--</span>
+            </div>
+            <div class="sun-time-item">
+                <span class="sun-icon text-orange">🌇</span>
+                <span class="sun-label">COUCHER :</span>
+                <span id="sunset-time" class="sun-value lcd-text text-orange">--:--</span>
+            </div>
+        </div>
+
+        <!-- Bloc Prévisions 5 Jours -->
+        <div class="forecast-5days-block">
+            <span class="forecast-title text-blue">PRÉVISIONS 5 JOURS</span>
+            <div class="forecast-days-list" id="forecast-days-list">
+                <!-- Mini cartes injectées par JavaScript -->
+                {% for i in range(5) %}
+                <div class="forecast-mini-card skeleton">
+                    <span class="forecast-day-name">---</span>
+                    <span class="forecast-mini-icon">--</span>
+                    <div class="forecast-mini-temps">
+                        <span class="temp-max">--°</span>
+                        <span class="temp-min">--°</span>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+    </aside>
+
+    <!-- BARRE INFÉRIEURE : Prévisions Horaires 24h -->
+    <footer class="panel bottom-panel">
+        <div class="panel-header flex-between no-border p-b-5">
+            <span class="panel-title font-12 text-blue">PRÉVISIONS HORAIRES (24 HEURES)</span>
+            <div class="station-meta-status font-11" style="display: flex; flex-direction: column; align-items: flex-end; gap: 3px; text-shadow: 0 0 4px rgba(0, 255, 102, 0.4);">
+                <div style="display: flex; align-items: center; gap: 5px;">
+                    <span id="last-update-time" class="lcd-text" style="color: #00ff66;">Dernière MAJ: --/--/---- --h--</span>
+                </div>
+                <div id="next-update-container" style="color: #00ffff; font-family: 'Orbitron', sans-serif; font-size: 11px;">
+                    Prochaine mise à jour dans <span id="next-update-countdown" class="lcd-text" style="color: #00ffff;">--:--</span>
+                </div>
+            </div>
+        </div>
+        <div class="hourly-forecast-carousel" id="hourly-forecast-carousel">
+            <!-- Items horaires injectés par JavaScript -->
+            {% for i in range(12) %}
+            <div class="hourly-item skeleton">
+                <span class="hourly-time">--:--</span>
+                <span class="hourly-icon">--</span>
+                <span class="hourly-temp">--.-°C</span>
+                <span class="hourly-wind">-- km/h</span>
+            </div>
+            {% endfor %}
+        </div>
+        <!-- Note d'attribution obligatoire -->
+        <div class="meteosource-attribution">
+            Données météo fournies par <a href="https://www.meteosource.com" target="_blank" rel="noopener">meteosource.com</a> (Clé API de l'utilisateur)
+        </div>
+    </footer>
+
+</div>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block extra_js %}
+{% if has_api_key and has_location %}
+<!-- Charger le script JavaScript complet de la station avec un cache-buster dynamique -->
+<script src="/static/js/station.js?v={{ range(1, 100000) | random }}"></script>
+{% endif %}
+{% endblock %}

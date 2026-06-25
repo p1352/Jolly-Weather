@@ -1,0 +1,735 @@
+<!-- /home/romain/Python/StationMeteo/templates/settings.html -->
+{% extends "base.html" %}
+
+{% block title %}Paramètres - Jelly Weather Station{% endblock %}
+
+{% block extra_head %}
+<!-- Leaflet.js pour la carte gratuite d'aperçu de localisation -->
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+{% endblock %}
+
+{% block content %}
+{% if spa_auth %}
+<script>
+// Vérification côté client pour contourner les problèmes de cookies sur O2switch
+(function() {
+    const token = localStorage.getItem("access_token");
+    if (!token) {
+        window.location.replace("/login");
+    }
+})();
+</script>
+{% endif %}
+
+<div class="settings-container">
+    <!-- En-tête -->
+    <header class="settings-header">
+        <div class="header-left">
+            <a href="/station" class="back-btn btn-blue-glow">
+                <span>◀ RETOUR STATION</span>
+            </a>
+        </div>
+        <div class="header-center">
+            <h1 class="lcd-text glow-blue">PARAMÈTRES</h1>
+        </div>
+        <div class="header-right">
+            <button onclick="logout()" class="logout-btn btn-orange-glow">
+                <span>DÉCONNEXION</span>
+            </button>
+        </div>
+    </header>
+
+    <div class="settings-grid">
+        <!-- Colonne Gauche : Compte & Préférences -->
+        <div class="settings-col">
+            <!-- Section 1: Mon Compte -->
+            <section class="settings-card">
+                <h2 class="card-title text-yellow">1. MON COMPTE</h2>
+                <form id="settings-form" class="settings-form" onsubmit="return false;">
+                    <div class="form-group">
+                        <label for="username">NOM D'UTILISATEUR</label>
+                        <input type="text" id="username" name="username" value="{{ user.username }}" required minlength="3" maxlength="50">
+                    </div>
+                    <div class="form-group">
+                        <label for="email">ADRESSE EMAIL</label>
+                        <input type="email" id="email" name="email" value="{{ user.email }}" required>
+                    </div>
+
+                    <!-- Section 4: Préférences d'affichage intégrées dans le même formulaire principal -->
+                    <h2 class="card-title text-blue" style="margin-top: 25px; margin-bottom: 10px;">4. PRÉFÉRENCES</h2>
+                    <div class="form-group">
+                        <label for="units">UNITÉS DE MESURE</label>
+                        <select id="units" name="units">
+                            <option value="metric" {% if user.units == 'metric' %}selected{% endif %}>Métrique (°C, km/h, mm)</option>
+                            <option value="imperial" {% if user.units == 'imperial' %}selected{% endif %}>Impérial (°F, mph, in)</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="timezone">FUSEAU HORAIRE (TZ)</label>
+                        <select id="timezone" name="timezone">
+                            {% for tz in timezones %}
+                            <option value="{{ tz }}" {% if user.timezone == tz %}selected{% endif %}>{{ tz }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="time_format">FORMAT DE L'HEURE</label>
+                        <select id="time_format" name="time_format">
+                            <option value="24h">24 Heures (14:30)</option>
+                            <option value="12h">12 Heures (02:30 PM)</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>LANGUE DE L'INTERFACE</label>
+                        <select disabled>
+                            <option value="fr" selected>Français</option>
+                        </select>
+                    </div>
+                    
+                    <button type="button" onclick="saveSettings()" class="settings-btn btn-blue-glow" style="margin-top: 15px;">
+                        <span>SAUVEGARDER LE COMPTE & PRÉFÉRENCES</span>
+                    </button>
+                </form>
+
+                <!-- Changement de mot de passe séparé -->
+                <div class="separator"></div>
+                <h3 class="card-subtitle text-yellow">CHANGER LE MOT DE PASSE</h3>
+                <div id="pw-error" class="error-banner hidden"></div>
+                <div id="pw-success" class="success-banner hidden"></div>
+                <div class="settings-form">
+                    <div class="form-group">
+                        <label for="old_password">ANCIEN MOT DE PASSE</label>
+                        <input type="password" id="old_password" placeholder="Ancien mot de passe">
+                    </div>
+                    <div class="form-group">
+                        <label for="new_password">NOUVEAU MOT DE PASSE (MIN. 6 CARACTÈRES)</label>
+                        <input type="password" id="new_password" placeholder="Nouveau mot de passe">
+                    </div>
+                    <div class="form-group">
+                        <label for="confirm_password">CONFIRMATION</label>
+                        <input type="password" id="confirm_password" placeholder="Confirmation">
+                    </div>
+                    <button type="button" onclick="changePassword()" class="settings-btn btn-yellow-glow">
+                        <span>METTRE À JOUR LE MOT DE PASSE</span>
+                    </button>
+                </div>
+
+                <!-- Suppression de compte -->
+                <div class="separator"></div>
+                <div class="danger-zone">
+                    <h3 class="card-subtitle text-orange">SUPPRIMER MON COMPTE</h3>
+                    <p class="danger-text">Cette action est irréversible. Toutes vos données seront supprimées.</p>
+                    <button type="button" onclick="deleteAccount()" class="settings-btn btn-orange-glow">
+                        <span>SUPPRIMER MON COMPTE DÉFINITIVEMENT</span>
+                    </button>
+                </div>
+            </section>
+        </div>
+
+        <!-- Colonne Droite : API & Localisation -->
+        <div class="settings-col">
+            <!-- Section 2: Clé API Meteosource -->
+            <section class="settings-card">
+                <h2 class="card-title text-green">2. CLÉ API METEOSOURCE</h2>
+                <div class="api-info-box">
+                    <p>Pour faire fonctionner la station météo, vous devez posséder une clé d'API personnelle sur <strong>meteosource.com</strong>.</p>
+                    <p><a href="https://www.meteosource.com/client" target="_blank" class="link-green-glow" rel="noopener">S'inscrire sur meteosource.com pour obtenir une clé gratuite ↗</a></p>
+                </div>
+                
+                <div id="api-error" class="error-banner hidden"></div>
+                <div id="api-success" class="success-banner hidden"></div>
+
+                <div class="form-group" style="margin-top: 15px;">
+                    <label for="api_key">SAISIR VOTRE CLÉ API :</label>
+                    <div class="input-row">
+                        <div class="password-wrapper" style="position: relative; flex-grow: 1; display: flex; align-items: center;">
+                            <input type="password" id="api_key" placeholder="Clé API (ex: abc123xyz...)" value="{% if api_key_set %}{{ raw_api_key }}{% endif %}" style="width: 100%; padding-right: 40px; box-sizing: border-box;">
+                            {% if api_key_set %}
+                            <button type="button" id="toggle-api-key-btn" onclick="toggleApiKeyVisibility()" style="position: absolute; right: 10px; background: none; border: none; color: #00ff66; cursor: pointer; font-size: 1.1rem; padding: 5px; display: flex; align-items: center; justify-content: center; z-index: 5;" title="Afficher/Masquer la clé API">
+                                <span id="eye-icon">👁️</span>
+                            </button>
+                            {% endif %}
+                        </div>
+                        <button type="button" onclick="testAndSaveApiKey()" class="settings-btn btn-green-glow flex-btn" style="flex-shrink: 0;">
+                            <span>TESTER ET SAUVEGARDER</span>
+                        </button>
+                    </div>
+                    <p class="api-security-notice">🔒 Votre clé API est chiffrée avec le protocole AES-256 (Fernet) et stockée de manière sécurisée sur notre serveur.</p>
+                </div>
+
+                {% if api_key_set %}
+                <div class="quota-container">
+                    <p class="quota-title lcd-text text-green">QUOTAS ET STATUT API {% if quota.is_local %}(ESTIMATION)*{% endif %} :</p>
+                    <div class="quota-grid">
+                        <div class="quota-item">
+                            <span class="quota-label">Appels restants :</span>
+                            <span id="quota-remaining" class="quota-value lcd-text text-yellow">{{ quota.remaining }}</span>
+                        </div>
+                        <div class="quota-item">
+                            <span class="quota-label">Limite journalière :</span>
+                            <span id="quota-limit" class="quota-value lcd-text text-yellow">{{ quota.limit }}</span>
+                        </div>
+                        <div class="quota-item">
+                            <span class="quota-label">Date de reset :</span>
+                            <span id="quota-reset" class="quota-value lcd-text">{{ quota.reset }}</span>
+                        </div>
+                    </div>
+                    {% if quota.is_local %}
+                    <p class="quota-notice" style="font-size: 0.8rem; color: #888; margin-top: 10px; line-height: 1.2;">
+                        * Note : L'API gratuite de Meteosource ne fournissant pas d'en-tête de quota, ces valeurs sont estimées localement et réinitialisées chaque jour à minuit.
+                    </p>
+                    {% endif %}
+                </div>
+                {% endif %}
+            </section>
+
+            <!-- Section 3: Ma Localisation -->
+            <section class="settings-card">
+                <h2 class="card-title text-yellow">3. MA LOCALISATION</h2>
+                <div class="location-current">
+                    <p>Ville actuelle : <strong id="current-city-name" class="text-yellow">{% if user.city_name %}{{ user.city_name }}{% else %}Non configurée{% endif %}</strong></p>
+                    <p>Coordonnées : <span id="current-coords" class="lcd-text">{% if user.latitude and user.longitude %}{{ user.latitude }}, {{ user.longitude }}{% else %}Non configurées{% endif %}</span></p>
+                </div>
+
+                <div id="loc-error" class="error-banner hidden"></div>
+                <div id="loc-success" class="success-banner hidden"></div>
+
+                <div class="form-group">
+                    <label for="location-search">RECHERCHER UN LIEU :</label>
+                    <div class="input-row">
+                        <input type="text" id="location-search" placeholder="Rechercher une ville (ex: Paris, Marseille, Lyon...)" autocomplete="off">
+                        <button type="button" id="btn-validate-location" onclick="validateLocationSelection()" class="settings-btn btn-yellow-glow flex-btn" disabled>
+                            <span>VALIDER</span>
+                        </button>
+                    </div>
+                    <!-- Liste des résultats autocomplete -->
+                    <ul id="search-results" class="search-autocomplete-list hidden"></ul>
+                </div>
+
+                <div class="or-separator lcd-text">--- OU ---</div>
+
+                <button type="button" onclick="useGPS()" class="settings-btn btn-blue-glow w-100">
+                    <span>📍 UTILISER MA GÉOLOCALISATION GPS DU NAVIGATEUR</span>
+                </button>
+
+                <!-- Carte d'aperçu gratuite Leaflet -->
+                <div class="map-wrapper" style="margin-top: 15px;">
+                    <label>CARTE DE POSITION :</label>
+                    <div id="map" class="settings-map"></div>
+                </div>
+            </section>
+
+            <!-- Section 5: Informations -->
+            <section class="settings-card info-card">
+                <h2 class="card-title text-blue">5. INFORMATIONS DE L'APPLICATION</h2>
+                <div class="info-content">
+                    <p><strong>Version :</strong> 1.0.0 (Debian 13 + FastAPI)</p>
+                    <p><strong>Attribution :</strong> Les données météorologiques affichées sont fournies en temps réel par <a href="https://www.meteosource.com" target="_blank" rel="noopener" class="link-green-glow">meteosource.com</a> conformément à leurs conditions générales d'utilisation.</p>
+                    <p class="license-text">Usage réservé à un cadre privé. Clé d'API strictement confidentielle.</p>
+                </div>
+            </section>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+// Capture des erreurs globales pour faciliter le diagnostic sur O2switch
+window.onerror = function(message, source, lineno, colno, error) {
+    console.error("[global error]", message, "at", source, ":", lineno, ":", colno, error);
+};
+window.addEventListener("unhandledrejection", function(event) {
+    console.error("[unhandled rejection]", event.reason);
+});
+    // Variables globales de configuration utilisateur
+    const userLat = parseFloat("{{ user.latitude or 48.8566 }}");
+    const userLon = parseFloat("{{ user.longitude or 2.3522 }}");
+    const userCity = "{{ user.city_name or 'Paris' }}";
+    
+    // Parse les coordonnées de l'API (gère 'N', 'S', 'E', 'W')
+    function parseCoordinate(val) {
+        if (typeof val === 'number') return val;
+        if (!val) return 0.0;
+        const cleanVal = val.toString().trim().toUpperCase();
+        const num = parseFloat(cleanVal);
+        if (isNaN(num)) return 0.0;
+        if (cleanVal.endsWith('S') || cleanVal.endsWith('W') || cleanVal.startsWith('-')) {
+            return -Math.abs(num);
+        }
+        return Math.abs(num);
+    }
+    
+    // Initialisation de la carte Leaflet
+    let map;
+    let marker;
+
+    function initMap() {
+        try {
+            map = L.map('map', {
+                center: [userLat, userLon],
+                zoom: 12,
+                zoomControl: true,
+                attributionControl: false
+            });
+
+            // Fond de carte sombre gratuit CartoDB Dark Matter pour s'accorder au design Jelly
+            L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+                maxZoom: 19
+            }).addTo(map);
+
+            // Ajout du marqueur de position
+            marker = L.marker([userLat, userLon]).addTo(map)
+                .bindPopup(userCity)
+                .openPopup();
+            
+            // Forcer le rendu
+            setTimeout(() => { map.invalidateSize(); }, 200);
+        } catch (e) {
+            console.error("Impossible de charger la carte Leaflet:", e);
+        }
+    }
+
+    // Charger les préférences de format d'heure locales dans le sélecteur
+    document.addEventListener("DOMContentLoaded", () => {
+        initMap();
+        
+        // Charger le format d'heure depuis le localStorage
+        const timeFormat = localStorage.getItem("time_format") || "24h";
+        document.getElementById("time_format").value = timeFormat;
+        
+        // Intercepter le changement du format de l'heure pour le stocker localement
+        document.getElementById("time_format").addEventListener("change", (e) => {
+            localStorage.setItem("time_format", e.target.value);
+        });
+        
+        // La sauvegarde est déclenchée par le bouton onclick (plus robuste que l'attachement d'événement sur O2switch)
+        window.saveSettings = async function() {
+            const settingsForm = document.getElementById("settings-form");
+            if (!settingsForm) return;
+            console.log("[settings] Sauvegarde des paramètres");
+            const formData = new FormData(settingsForm);
+            const payload = Object.fromEntries(formData.entries());
+            console.log("[settings] Payload:", payload);
+            const submitBtn = settingsForm.querySelector("button[onclick='saveSettings()']");
+            if (submitBtn) submitBtn.disabled = true;
+            try {
+                const response = await fetch("/user/settings", {
+                    method: "POST",
+                    headers: getAuthHeaders(),
+                    body: JSON.stringify(payload)
+                });
+                console.log("[settings] Réponse HTTP:", response.status);
+                const data = await response.json();
+                console.log("[settings] Réponse JSON:", data);
+                if (response.ok) {
+                    alert("Modifications du compte et des préférences enregistrées avec succès !");
+                    window.location.reload();
+                } else {
+                    console.error("[settings] Erreur détail:", data);
+                    const detailMsg = typeof data.detail === 'string' ? data.detail : JSON.stringify(data.detail);
+                    alert("Erreur lors de la sauvegarde : " + (detailMsg || "Paramètres invalides."));
+                }
+            } catch (err) {
+                console.error("[settings] Erreur fetch:", err);
+                alert("Erreur de communication avec le serveur : " + (err.message || err));
+            } finally {
+                if (submitBtn) submitBtn.disabled = false;
+            }
+        };
+        
+        // Afficher un message de succès s'il y a un paramètre de succès dans l'URL
+        const urlParams = new URLSearchParams(window.location.search);
+        if (urlParams.has('success')) {
+            alert("Modifications du compte et des préférences enregistrées avec succès !");
+            // Nettoyer l'URL
+            window.history.replaceState({}, document.title, window.location.pathname);
+        }
+
+        // Écouteur pour la recherche de ville en direct au fur et à mesure de la saisie (debounce)
+        let searchTimeout;
+        const locationSearchInput = document.getElementById("location-search");
+        if (locationSearchInput) {
+            locationSearchInput.addEventListener("input", (e) => {
+                clearTimeout(searchTimeout);
+                const query = e.target.value.trim();
+                if (query.length >= 3) {
+                    searchTimeout = setTimeout(() => {
+                        searchPlaces();
+                    }, 300);
+                } else {
+                    const resultsList = document.getElementById("search-results");
+                    if (resultsList) {
+                        resultsList.classList.add("hidden");
+                        resultsList.innerHTML = "";
+                    }
+                }
+            });
+        }
+    });
+
+    function getAuthHeaders() {
+        const headers = { "Content-Type": "application/json" };
+        const token = localStorage.getItem("access_token");
+        if (token) {
+            headers["Authorization"] = `Bearer ${token}`;
+            headers["X-Authorization"] = `Bearer ${token}`;
+            headers["X-Access-Token"] = token;
+        }
+        return headers;
+    }
+
+    // Fonction de déconnexion
+    async function logout() {
+        if (confirm("Voulez-vous vraiment vous déconnecter de la station ?")) {
+            try {
+                const refreshToken = localStorage.getItem("refresh_token");
+                const headers = { "Content-Type": "application/json" };
+                const token = localStorage.getItem("access_token");
+                if (token) headers["Authorization"] = `Bearer ${token}`;
+                await fetch("/auth/logout", {
+                    method: "POST",
+                    headers: headers,
+                    body: JSON.stringify({ refresh_token: refreshToken })
+                });
+            } catch (e) {
+                console.error("Erreur logout", e);
+            } finally {
+                localStorage.removeItem("access_token");
+                localStorage.removeItem("refresh_token");
+                window.location.href = "/login";
+            }
+        }
+    }
+
+    // Changement de mot de passe
+    async function changePassword() {
+        const old_password = document.getElementById("old_password").value;
+        const new_password = document.getElementById("new_password").value;
+        const confirm_password = document.getElementById("confirm_password").value;
+        const errorBanner = document.getElementById("pw-error");
+        const successBanner = document.getElementById("pw-success");
+
+        errorBanner.classList.add("hidden");
+        successBanner.classList.add("hidden");
+
+        if (!old_password || !new_password || !confirm_password) {
+            errorBanner.innerText = "Tous les champs de mot de passe doivent être remplis.";
+            errorBanner.classList.remove("hidden");
+            return;
+        }
+
+        if (new_password !== confirm_password) {
+            errorBanner.innerText = "La confirmation du mot de passe ne correspond pas.";
+            errorBanner.classList.remove("hidden");
+            return;
+        }
+
+        try {
+            const response = await fetch("/user/password", {
+                method: "PUT",
+                headers: getAuthHeaders(),
+                body: JSON.stringify({ old_password, new_password })
+            });
+            const data = await response.json();
+            if (response.ok) {
+                successBanner.innerText = "Mot de passe mis à jour avec succès.";
+                successBanner.classList.remove("hidden");
+                document.getElementById("old_password").value = "";
+                document.getElementById("new_password").value = "";
+                document.getElementById("confirm_password").value = "";
+            } else {
+                errorBanner.innerText = data.detail || "Erreur de mise à jour.";
+                errorBanner.classList.remove("hidden");
+            }
+        } catch (e) {
+            errorBanner.innerText = "Erreur de communication avec le serveur.";
+            errorBanner.classList.remove("hidden");
+        }
+    }
+
+    // Supprimer le compte
+    async function deleteAccount() {
+        const code = prompt("ATTENTION ! Êtes-vous sûr de vouloir supprimer votre compte ?\nToutes vos configurations seront effacées définitivement.\nPour valider, tapez le mot 'SUPPRIMER' ci-dessous :");
+        if (code === "SUPPRIMER") {
+            try {
+                const token = localStorage.getItem("access_token");
+                const headers = {};
+                if (token) headers["Authorization"] = `Bearer ${token}`;
+                const response = await fetch("/user/account", { method: "DELETE", headers });
+                if (response.ok) {
+                    alert("Votre compte a été supprimé.");
+                    localStorage.removeItem("access_token");
+                    localStorage.removeItem("refresh_token");
+                    window.location.href = "/register";
+                } else {
+                    alert("Impossible de supprimer le compte.");
+                }
+            } catch (e) {
+                alert("Erreur de connexion.");
+            }
+        }
+    }
+
+    // Tester et Sauvegarder la clé API
+    async function testAndSaveApiKey() {
+        console.log("[api-key] Clic sur Tester et sauvegarder");
+        const api_key = document.getElementById("api_key").value.trim();
+        const errorBanner = document.getElementById("api-error");
+        const successBanner = document.getElementById("api-success");
+
+        errorBanner.classList.add("hidden");
+        successBanner.classList.add("hidden");
+
+        if (!api_key) {
+            errorBanner.innerText = "Veuillez saisir une clé d'API valide.";
+            errorBanner.classList.remove("hidden");
+            return;
+        }
+
+        const btn = document.querySelector("button[onclick='testAndSaveApiKey()']");
+        if (btn) btn.disabled = true;
+
+        try {
+            const headers = getAuthHeaders();
+            console.log("[api-key] Headers envoyés:", Object.keys(headers));
+            const response = await fetch("/user/api-key", {
+                method: "PUT",
+                headers: headers,
+                body: JSON.stringify({ api_key })
+            });
+            console.log("[api-key] Réponse HTTP:", response.status);
+            const data = await response.json();
+            console.log("[api-key] Réponse JSON:", data);
+
+            if (response.ok) {
+                successBanner.innerText = data.message || "Clé API validée et sauvegardée de manière sécurisée !";
+                if (data.warning) {
+                    successBanner.className = "mb-4 p-3 rounded text-sm bg-yellow-900/40 text-yellow-300 border border-yellow-800/50";
+                } else {
+                    successBanner.className = "mb-4 p-3 rounded text-sm bg-green-900/40 text-green-300 border border-green-800/50";
+                }
+                successBanner.classList.remove("hidden");
+                setTimeout(() => { window.location.reload(); }, 2000);
+            } else {
+                console.error("[api-key] Erreur détail:", data);
+                const detailMsg = typeof data.detail === 'string' ? data.detail : JSON.stringify(data.detail);
+                errorBanner.innerText = detailMsg || "Clé API invalide ou refusée par Meteosource.";
+                errorBanner.classList.remove("hidden");
+            }
+        } catch (e) {
+            console.error("[api-key] Erreur fetch:", e);
+            errorBanner.innerText = "Erreur de communication avec le serveur : " + (e.message || e);
+            errorBanner.classList.remove("hidden");
+        } finally {
+            if (btn) btn.disabled = false;
+        }
+    }
+
+    // Variable globale pour mémoriser le lieu sélectionné avant validation
+    let selectedPlace = null;
+
+    // Recherche de lieux avec l'API Meteosource
+    async function searchPlaces() {
+        const query = document.getElementById("location-search").value.trim();
+        const resultsList = document.getElementById("search-results");
+        const errorBanner = document.getElementById("loc-error");
+
+        errorBanner.classList.add("hidden");
+
+        if (query.length < 3) {
+            resultsList.classList.add("hidden");
+            resultsList.innerHTML = "";
+            return;
+        }
+
+        try {
+            const response = await fetch(`/weather/search?q=${encodeURIComponent(query)}`, {
+                headers: getAuthHeaders()
+            });
+            if (!response.ok) {
+                const err = await response.json();
+                throw new Error(err.detail || "Erreur lors de la recherche");
+            }
+            const data = await response.json();
+
+            resultsList.innerHTML = "";
+            if (!data || data.length === 0) {
+                resultsList.innerHTML = `<li class="no-result">Aucun lieu trouvé.</li>`;
+                resultsList.classList.remove("hidden");
+                return;
+            }
+
+            data.forEach(place => {
+                const li = document.createElement("li");
+                li.innerHTML = `<strong>${place.name}</strong> (${place.country}) — <span class="lcd-text font-12">${parseCoordinate(place.lat).toFixed(4)}, ${parseCoordinate(place.lon).toFixed(4)}</span>`;
+                li.addEventListener("click", () => selectPlace(place));
+                resultsList.appendChild(li);
+            });
+            resultsList.classList.remove("hidden");
+        } catch (e) {
+            errorBanner.innerText = e.message || "Erreur de recherche. Avez-vous configuré votre clé API ?";
+            errorBanner.classList.remove("hidden");
+        }
+    }
+
+    // Sélectionner un lieu parmi les résultats de recherche (Prévisualisation de la carte)
+    function selectPlace(place) {
+        const resultsList = document.getElementById("search-results");
+        if (resultsList) {
+            resultsList.classList.add("hidden");
+            resultsList.innerHTML = "";
+        }
+        
+        // Mémoriser la sélection temporairement
+        selectedPlace = place;
+
+        // Remplir le champ de saisie
+        const inputField = document.getElementById("location-search");
+        if (inputField) {
+            inputField.value = `${place.name} (${place.country})`;
+        }
+
+        const lat = parseCoordinate(place.lat);
+        const lon = parseCoordinate(place.lon);
+        
+        // Centrer et mettre à jour la carte d'aperçu
+        if (map && marker) {
+            map.setView([lat, lon], 12);
+            marker.setLatLng([lat, lon]);
+            marker.bindPopup(`${place.name} (${place.country})`).openPopup();
+        }
+
+        // Activer le bouton VALIDER
+        const validateBtn = document.getElementById("btn-validate-location");
+        if (validateBtn) {
+            validateBtn.removeAttribute("disabled");
+        }
+    }
+
+    // Valider la sélection de localisation (Sauvegarde effective en base de données)
+    async function validateLocationSelection() {
+        if (!selectedPlace) return;
+
+        const lat = parseCoordinate(selectedPlace.lat);
+        const lon = parseCoordinate(selectedPlace.lon);
+        const city = selectedPlace.name;
+        const placeId = selectedPlace.place_id;
+
+        await saveLocation(lat, lon, city, placeId);
+
+        // Désactiver le bouton VALIDER après sauvegarde réussie
+        const validateBtn = document.getElementById("btn-validate-location");
+        if (validateBtn) {
+            validateBtn.setAttribute("disabled", "true");
+        }
+    }
+
+    // Utiliser la géolocalisation GPS du navigateur
+    function useGPS() {
+        const errorBanner = document.getElementById("loc-error");
+        errorBanner.classList.add("hidden");
+
+        if (!navigator.geolocation) {
+            errorBanner.innerText = "La géolocalisation n'est pas supportée par votre navigateur.";
+            errorBanner.classList.remove("hidden");
+            return;
+        }
+
+        navigator.geolocation.getCurrentPosition(async (position) => {
+            const lat = position.coords.latitude;
+            const lon = position.coords.longitude;
+            const city = `GPS - ${lat.toFixed(4)}, ${lon.toFixed(4)}`;
+            
+            // Mémoriser la sélection temporairement pour validation
+            selectedPlace = {
+                lat: lat,
+                lon: lon,
+                name: city,
+                place_id: null
+            };
+
+            // Remplir le champ de saisie
+            const inputField = document.getElementById("location-search");
+            if (inputField) {
+                inputField.value = city;
+            }
+            
+            // Centrer et mettre à jour la carte d'aperçu
+            if (map && marker) {
+                map.setView([lat, lon], 12);
+                marker.setLatLng([lat, lon]);
+                marker.bindPopup(city).openPopup();
+            }
+
+            // Activer le bouton VALIDER
+            const validateBtn = document.getElementById("btn-validate-location");
+            if (validateBtn) {
+                validateBtn.removeAttribute("disabled");
+            }
+        }, (error) => {
+            let msg = "Erreur de géolocalisation.";
+            if (error.code === error.PERMISSION_DENIED) {
+                msg = "Autorisation GPS refusée par l'utilisateur.";
+            }
+            errorBanner.innerText = msg;
+            errorBanner.classList.remove("hidden");
+        });
+    }
+
+    // Envoyer la nouvelle localisation au backend
+    async function saveLocation(latitude, longitude, city_name, place_id) {
+        const errorBanner = document.getElementById("loc-error");
+        const successBanner = document.getElementById("loc-success");
+
+        errorBanner.classList.add("hidden");
+        successBanner.classList.add("hidden");
+
+        try {
+            const response = await fetch("/user/location", {
+                method: "PUT",
+                headers: getAuthHeaders(),
+                body: JSON.stringify({ latitude, longitude, city_name, place_id })
+            });
+            const data = await response.json();
+
+            if (response.ok) {
+                successBanner.innerText = "Localisation mise à jour avec succès !";
+                successBanner.classList.remove("hidden");
+
+                // Mettre à jour l'affichage
+                document.getElementById("current-city-name").innerText = city_name;
+                document.getElementById("current-coords").innerText = `${latitude.toFixed(6)}, ${longitude.toFixed(6)}`;
+                
+                // Mettre à jour la carte
+                map.setView([latitude, longitude], 12);
+                marker.setLatLng([latitude, longitude]);
+                marker.bindPopup(city_name).openPopup();
+
+                // Forcer un rafraîchissement météo en tâche de fond immédiat
+                await fetch("/weather/refresh", { method: "POST", headers: getAuthHeaders() });
+            } else {
+                errorBanner.innerText = data.detail || "Erreur lors de la sauvegarde.";
+                errorBanner.classList.remove("hidden");
+            }
+        } catch (e) {
+            errorBanner.innerText = "Erreur de communication avec le serveur.";
+            errorBanner.classList.remove("hidden");
+        }
+    }
+
+    // Afficher/Masquer la clé API
+    function toggleApiKeyVisibility() {
+        const apiKeyInput = document.getElementById("api_key");
+        const eyeIcon = document.getElementById("eye-icon");
+        if (apiKeyInput.type === "password") {
+            apiKeyInput.type = "text";
+            eyeIcon.innerText = "🙈";
+        } else {
+            apiKeyInput.type = "password";
+            eyeIcon.innerText = "👁️";
+        }
+    }
+</script>
+{% endblock %}
